@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %sql
 # MAGIC CREATE VOLUME IF NOT EXISTS bootcamp.northern_star.raw_2025_26;
 
