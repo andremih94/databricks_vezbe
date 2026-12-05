@@ -119,3 +119,55 @@ df1 = spark.table('workspace.refined.kurirske_sluzbe')
 # Najjači dan: 2024-02-26, 3840 dostava
 # kasnjenja: 18 redova
 # Najviše kasni: Niš, Kompas, 17.2%
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC CREATE OR REPLACE TABLE workspace.modeled.dostave_po_danu AS
+# MAGIC SELECT
+# MAGIC   pickup_datetime::TIMESTAMP::DATE AS dan,
+# MAGIC   COUNT(*) AS broj_dostava,
+# MAGIC   ROUND(SUM(order_value::DOUBLE), 2) AS ukupna_vrednost
+# MAGIC FROM workspace.refined.dostave
+# MAGIC GROUP BY ALL;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * FROM workspace.modeled.dostave_po_danu;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC CREATE OR REPLACE TABLE workspace.modeled.kasnjenja AS
+# MAGIC SELECT
+# MAGIC   z.region,
+# MAGIC   COALESCE(k.naziv, 'Nepoznata') AS kurirska_sluzba,
+# MAGIC   COUNT(*) AS broj_dostava,
+# MAGIC   ROUND(100 * AVG(CASE WHEN d.trajanje_min > k.obecano_vreme_min THEN 1 ELSE 0 END), 1) AS procenat_kasnih
+# MAGIC FROM workspace.refined.dostave AS d
+# MAGIC LEFT JOIN workspace.refined.kurirske_sluzbe AS k
+# MAGIC   ON d.courier_id::DOUBLE::INT = k.courier_id
+# MAGIC LEFT JOIN workspace.refined.zone_dostave AS z
+# MAGIC   ON d.pickup_location_id::DOUBLE::INT = z.location_id
+# MAGIC GROUP BY ALL;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * 
+# MAGIC FROM workspace.modeled.kasnjenja
+# MAGIC ORDER BY procenat_kasnih DESC;
+
+# COMMAND ----------
+
+po_danu = spark.table("workspace.modeled.dostave_po_danu")
+kasnjenja = spark.table("workspace.modeled.kasnjenja")
+
+dan = po_danu.orderBy("broj_dostava", ascending=False).first()
+kasni = kasnjenja.orderBy("procenat_kasnih", ascending=False).first()
+
+print(f"dostave_po_danu: {po_danu.count()} dana")
+print(f"Najjači dan: {dan['dan']}, {dan['broj_dostava']} dostava")
+print(f"kasnjenja: {kasnjenja.count()} redova")
+print(f"Najviše kasni: {kasni['region']}, {kasni['kurirska_sluzba']}, {kasni['procenat_kasnih']}%")
