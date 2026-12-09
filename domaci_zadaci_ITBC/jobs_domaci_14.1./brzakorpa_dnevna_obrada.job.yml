@@ -1,0 +1,57 @@
+resources:
+  jobs:
+    BrzaKorpa_Dnevna_Obrada:
+      name: BrzaKorpa _ Dnevna _ Obrada
+      email_notifications:
+        on_success:
+          - andrejamih94@gmail.com
+        on_failure:
+          - andrejamih94@gmail.com
+      schedule:
+        quartz_cron_expression: 21 0 7 * * ?
+        timezone_id: Europe/Belgrade
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: dostave
+          notebook_task:
+            notebook_path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/02_dostave
+            source: WORKSPACE
+        - task_key: kuriri
+          notebook_task:
+            notebook_path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/03_kurir
+            source: WORKSPACE
+          max_retries: 2
+          min_retry_interval_millis: 1000
+          disable_auto_optimization: false
+          timeout_seconds: 180
+        - task_key: izvestaj
+          depends_on:
+            - task_key: dostave
+            - task_key: kuriri
+          notebook_task:
+            notebook_path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/05_izvestaj
+            source: WORKSPACE
+        - task_key: priprema
+          notebook_task:
+            notebook_path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/01_priprema
+            source: WORKSPACE
+        - task_key: statistika
+          depends_on:
+            - task_key: dostave
+          sql_task:
+            file:
+              path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/04_statistika.sql
+              source: WORKSPACE
+            warehouse_id: d6608bb87e7d44d2
+        - task_key: provera
+          depends_on:
+            - task_key: priprema
+            - task_key: statistika
+            - task_key: izvestaj
+          notebook_task:
+            notebook_path: /Workspace/Users/andrejamih94@gmail.com/databricks_vezbe/domaci_zadaci_ITBC/jobs_domaci/06_provera
+            source: WORKSPACE
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/andrejamih94@gmail.com
